@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16
+    container_name: ecommerce_postgres
+    environment:
+      POSTGRES_DB: ecommerce_order_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: ecommerce_redis
+    ports:
+      - "6380:6379"
+
+  web:
+    build: .
+    image: ecommerce_system_app:latest
+    container_name: ecommerce_web
+    command: >
+      sh -c "python manage.py makemigrations &&
+             python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.docker
+    depends_on:
+      - db
+      - redis
+
+  celery_worker:
+    build: .
+    image: ecommerce_system_app:latest
+    container_name: ecommerce_celery_worker
+    command: celery -A ecommerce_system worker --loglevel=info
+    volumes:
+      - .:/app
+    env_file:
+      - .env.docker
+    depends_on:
+      - web
+      - db
+      - redis
+
+volumes:
+  postgres_data:
